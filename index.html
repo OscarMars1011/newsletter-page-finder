@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseLetter — Multi-Platform Newsletter Lead Finder (Substack, beehiiv, Kit, Ghost)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#090d16',
+            panel: '#111827',
+            card: '#161f33',
+            borderline: '#25324d'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #090d16; }
+    ::-webkit-scrollbar-thumb { background: #26334d; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b4f75; }
+    .toast-enter { animation: toastIn 0.2s ease-out forwards; }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-obsidian text-slate-100 min-h-screen antialiased selection:bg-sky-500/30 selection:text-sky-200">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-obsidian/90 backdrop-blur-md border-b border-borderline">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400"></span>
+          <span class="text-xs font-semibold uppercase tracking-widest text-sky-400">Zero-Backend GitHub Pages Tool · Dual Mode</span>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white mt-1">
+          PulseLetter — Newsletter Prospecting &amp; RSS Enricher
+        </h1>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="tab-discover-btn" class="px-4 py-2 rounded-xl text-sm font-semibold bg-sky-500 text-slate-950 transition">
+          1. Discover &amp; Enrich
+        </button>
+        <button id="tab-saved-btn" class="px-4 py-2 rounded-xl text-sm font-semibold bg-panel hover:bg-slate-800 text-slate-200 border border-borderline transition">
+          2. Saved Leads (<span id="saved-badge">0</span>)
+        </button>
+        <button id="toggle-pitch-modal" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-400/40 transition">
+          Edit Pitch Template
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <!-- TAB 1: DISCOVER & ENRICH -->
+    <div id="view-discover" class="space-y-6">
+      <!-- Mode Switcher & Search Configuration -->
+      <section class="bg-panel border border-borderline rounded-2xl p-5 sm:p-6 space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-borderline pb-4">
+          <div>
+            <h2 class="text-base font-bold text-white">Select Discovery Mode</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Run automated keyword searches with a free search key or use Zero-Key X-Ray + RSS Batch Enrichment.</p>
+          </div>
+          <div class="inline-flex bg-obsidian p-1 rounded-xl border border-borderline self-start">
+            <button id="mode-auto-btn" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 transition">
+              Mode A: Automated API Search + RSS
+            </button>
+            <button id="mode-zerokey-btn" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition">
+              Mode B: Zero-Key X-Ray &amp; URL Enricher
+            </button>
+          </div>
+        </div>
+
+        <!-- MODE A: AUTOMATED SEARCH API + LIVE RSS ENRICHMENT -->
+        <div id="panel-mode-auto" class="space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+            <div class="lg:col-span-4">
+              <label class="block text-xs font-medium text-slate-400 mb-1">
+                Free Search API Key (TinySearch / Brave / Serper)
+              </label>
+              <div class="flex gap-2">
+                <input
+                  id="search-api-key"
+                  type="password"
+                  placeholder="Paste free API key (saved locally)..."
+                  class="w-full bg-obsidian border border-borderline focus:border-sky-400 focus:outline-none rounded-xl px-3.5 py-2 text-sm text-white"
+                />
+                <select id="search-provider" class="bg-obsidian border border-borderline rounded-xl px-2.5 py-2 text-xs text-slate-200">
+                  <option value="tinysearch">TinySearch ($0 / No Card)</option>
+                  <option value="brave">Brave Search API</option>
+                  <option value="serper">Serper.dev (Google)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5">
+              <label class="block text-xs font-medium text-slate-400 mb-1">
+                Niche / Keyword Query
+              </label>
+              <input
+                id="auto-keyword"
+                type="text"
+                placeholder='e.g. "AI automation" or "dividend investing" or "nervous system"'
+                class="w-full bg-obsidian border border-borderline focus:border-sky-400 focus:outline-none rounded-xl px-3.5 py-2 text-sm text-white"
+              />
+            </div>
+
+            <div class="lg:col-span-3 flex items-end gap-2">
+              <div class="w-28">
+                <label class="block text-xs font-medium text-slate-400 mb-1">Per Platform</label>
+                <select id="results-per-platform" class="w-full bg-obsidian border border-borderline rounded-xl px-3 py-2 text-sm text-white">
+                  <option value="5">5 / site</option>
+                  <option value="10" selected>10 / site</option>
+                  <option value="20">20 / site</option>
+                </select>
+              </div>
+              <button
+                id="run-auto-search"
+                class="flex-1 px-4 py-2 rounded-xl text-sm font-bold bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition"
+              >
+                Find Newsletters
+              </button>
+            </div>
+          </div>
+
+          <!-- Platform Checkboxes & Presets -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div class="flex flex-wrap items-center gap-3 text-xs">
+              <span class="text-slate-400 font-medium">Platforms:</span>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer bg-obsidian px-2.5 py-1.5 rounded-lg border border-borderline">
+                <input type="checkbox" class="plat-chk accent-orange-400" value="substack" checked />
+                <span class="text-orange-300 font-semibold">Substack</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer bg-obsidian px-2.5 py-1.5 rounded-lg border border-borderline">
+                <input type="checkbox" class="plat-chk accent-amber-400" value="beehiiv" checked />
+                <span class="text-amber-300 font-semibold">beehiiv</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer bg-obsidian px-2.5 py-1.5 rounded-lg border border-borderline">
+                <input type="checkbox" class="plat-chk accent-sky-400" value="kit" checked />
+                <span class="text-sky-300 font-semibold">Kit / ConvertKit</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer bg-obsidian px-2.5 py-1.5 rounded-lg border border-borderline">
+                <input type="checkbox" class="plat-chk accent-purple-400" value="ghost" checked />
+                <span class="text-purple-300 font-semibold">Ghost</span>
+              </label>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+              <span class="text-slate-400">Quick Niches:</span>
+              <button type="button" data-preset="AI agents automation" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-borderline">AI Agents</button>
+              <button type="button" data-preset="dividend investing portfolio" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-borderline">Dividends</button>
+              <button type="button" data-preset="nervous system burnout" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-borderline">Mental Health</button>
+              <button type="button" data-preset="B2B SaaS outbound sales" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-borderline">B2B Growth</button>
+              <button type="button" data-preset="longevity metabolic health" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-borderline">Longevity</button>
+            </div>
+          </div>
+
+          <details class="text-xs text-slate-400 bg-obsidian/70 border border-borderline rounded-xl p-3">
+            <summary class="cursor-pointer font-semibold text-slate-300">How to get a $0 Search API Key in 60 seconds (No credit card required on TinySearch)</summary>
+            <ul class="list-disc pl-5 mt-2 space-y-1">
+              <li><strong>TinySearch (TinyFish):</strong> Sign up at <code class="text-sky-300">tinyfish.ai</code> for a free API key (30 req/min, 500 req/hr, $0 balance, no credit card needed).</li>
+              <li><strong>Brave Search API:</strong> Create an account at <code class="text-sky-300">brave.com/search/api</code> ($5/mo free monthly credit covers 1,000 searches).</li>
+              <li><strong>Serper.dev:</strong> Sign up at <code class="text-sky-300">serper.dev</code> (2,500 free Google search queries on signup, no card required).</li>
+            </ul>
+          </details>
+        </div>
+
+        <!-- MODE B: ZERO-KEY X-RAY LAUNCHER + BULK URL / SUBSTACK ENRICHER -->
+        <div id="panel-mode-zerokey" class="hidden space-y-5">
+          <!-- Step 1: One-Click Platform X-Ray Search Launchers -->
+          <div class="bg-obsidian/80 border border-borderline rounded-xl p-4 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-white">Step 1: Zero-Key Google X-Ray Launchers (Opens Pre-Filtered Search Tabs)</h3>
+                <p class="text-xs text-slate-400">Type a niche keyword, click any platform button to open live Google results, and copy/scrape the newsletter URLs.</p>
+              </div>
+              <input
+                id="zerokey-keyword"
+                type="text"
+                value="AI automation"
+                placeholder="Enter niche keyword..."
+                class="sm:w-64 bg-panel border border-borderline focus:border-sky-400 focus:outline-none rounded-xl px-3.5 py-2 text-sm text-white"
+              />
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+              <button type="button" data-xray="substack" class="xray-launch-btn px-3 py-2.5 rounded-xl text-xs font-semibold bg-orange-500/15 hover:bg-orange-500/25 text-orange-300 border border-orange-500/30 transition">
+                Launch Substack X-Ray ↗
+              </button>
+              <button type="button" data-xray="beehiiv" class="xray-launch-btn px-3 py-2.5 rounded-xl text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition">
+                Launch beehiiv X-Ray ↗
+              </button>
+              <button type="button" data-xray="kit" class="xray-launch-btn px-3 py-2.5 rounded-xl text-xs font-semibold bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 transition">
+                Launch Kit / CK X-Ray ↗
+              </button>
+              <button type="button" data-xray="ghost" class="xray-launch-btn px-3 py-2.5 rounded-xl text-xs font-semibold bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/30 transition">
+                Launch Ghost X-Ray ↗
+              </button>
+              <button type="button" id="launch-all-xrays" class="px-3 py-2.5 rounded-xl text-xs font-bold bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition">
+                Open All 4 Tabs ↗
+              </button>
+            </div>
+          </div>
+
+          <!-- Step 2: Paste URLs / Substack Handles to Enrich Live Metadata -->
+          <div class="bg-obsidian/80 border border-borderline rounded-xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-white">Step 2: Paste Newsletter URLs, Domains, or Raw Text (Auto-Extracts &amp; Enriches Feeds)</h3>
+                <p class="text-xs text-slate-400">
+                  Paste any mix of <code class="text-orange-300">*.substack.com</code>, <code class="text-amber-300">*.beehiiv.com</code>, <code class="text-sky-300">*.kit.com / *.ck.page</code>, <code class="text-purple-300">*.ghost.io</code>, or custom domains—or even paste raw text copied from search results.
+                </p>
+              </div>
+              <button type="button" id="load-sample-urls" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-borderline">
+                Load Sample URLs
+              </button>
+            </div>
+
+            <textarea
+              id="bulk-url-input"
+              rows="4"
+              placeholder="https://example.substack.com&#10;https://growthdaily.beehiiv.com&#10;https://creatorweekly.ck.page&#10;https://indiebuilder.ghost.io"
+              class="w-full bg-panel border border-borderline focus:border-sky-400 focus:outline-none rounded-xl p-3 font-mono text-xs text-slate-200 placeholder-slate-500"
+            ></textarea>
+
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <span class="text-xs text-slate-400">
+                Fetches live RSS feeds &amp; public metadata to extract <strong>Newsletter Name, Owner, Last Publish Date, Substack Subscriber Signal &amp; Email</strong>.
+              </span>
+              <button
+                type="button"
+                id="run-bulk-enrich"
+                class="px-5 py-2.5 rounded-xl text-sm font-bold bg-sky-500 hover:bg-sky-400 text-slate-950 transition"
+              >
+                Extract &amp; Enrich Newsletters
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Progress / Status Banner -->
+      <div id="status-banner" class="hidden bg-card border border-sky-500/40 rounded-2xl p-4 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="h-4 w-4 rounded-full border-2 border-sky-400 border-t-transparent animate-spin"></div>
+          <p id="status-text" class="text-sm text-sky-200 font-medium">Searching and enriching newsletters...</p>
+        </div>
+        <span id="status-counter" class="text-xs font-mono text-slate-400">0 / 0</span>
+      </div>
+
+      <!-- Results Toolbar & Filters -->
+      <section id="results-section" class="space-y-4">
+        <div class="bg-panel border border-borderline rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-sm font-bold text-white">Discovered Newsletters (<span id="results-count">0</span>)</span>
+            <select id="filter-platform" class="bg-obsidian border border-borderline rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+              <option value="all">All Platforms</option>
+              <option value="Substack">Substack</option>
+              <option value="beehiiv">beehiiv</option>
+              <option value="Kit">Kit / ConvertKit</option>
+              <option value="Ghost">Ghost</option>
+              <option value="Custom">Custom Domain</option>
+            </select>
+            <select id="filter-email" class="bg-obsidian border border-borderline rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+              <option value="all">All Contact States</option>
+              <option value="has-email">Has Email Only</option>
+              <option value="active-30d">Published &le; 30 Days</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="save-all-filtered" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/40 transition">
+              + Save All Filtered
+            </button>
+            <button id="export-current-csv" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-borderline transition">
+              Export Current CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- Results Table -->
+        <div class="bg-card border border-borderline rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-panel border-b border-borderline text-[11px] uppercase tracking-wider text-slate-400">
+                  <th class="py-3.5 px-4">Newsletter &amp; Platform</th>
+                  <th class="py-3.5 px-4">Owner / Author</th>
+                  <th class="py-3.5 px-4">Subscribers / Tier</th>
+                  <th class="py-3.5 px-4">Last Published</th>
+                  <th class="py-3.5 px-4">Contact Email</th>
+                  <th class="py-3.5 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="results-tbody" class="divide-y divide-borderline text-slate-200">
+                <tr>
+                  <td colspan="6" class="py-12 px-4 text-center text-slate-400">
+                    Run a keyword search in <strong>Mode A</strong> or paste newsletter URLs in <strong>Mode B</strong> to populate live results.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 2: SAVED LEADS WORKSPACE -->
+    <div id="view-saved" class="hidden space-y-6">
+      <div class="bg-panel border border-borderline rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold text-white">Saved Newsletter Lead Vault (<span id="saved-total-count">0</span>)</h2>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Persisted automatically in your browser across multiple keyword searches. Edit emails inline before exporting to CSV.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="export-saved-all" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition">
+            Export All Saved (.CSV)
+          </button>
+          <button id="export-saved-emails" class="px-4 py-2 rounded-xl text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition">
+            Export Email-Ready Only (.CSV)
+          </button>
+          <button id="clear-saved-leads" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition">
+            Clear Saved
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-card border border-borderline rounded-2xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-panel border-b border-borderline text-[11px] uppercase tracking-wider text-slate-400">
+                <th class="py-3.5 px-4">Newsletter &amp; Niche Tag</th>
+                <th class="py-3.5 px-4">Owner</th>
+                <th class="py-3.5 px-4">Subscribers</th>
+                <th class="py-3.5 px-4">Last Published</th>
+                <th class="py-3.5 px-4">Email (Editable)</th>
+                <th class="py-3.5 px-4">Status</th>
+                <th class="py-3.5 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="saved-tbody" class="divide-y divide-borderline text-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Cold Pitch Template Modal -->
+  <div id="pitch-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-panel border border-borderline rounded-2xl max-w-2xl w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-white">Customize Cold Outreach Pitch Template</h3>
+        <button id="close-pitch-modal" class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1">✕</button>
+      </div>
+      <p class="text-xs text-slate-400">
+        Supported variables: <code class="text-sky-300">{{newsletter}}</code>, <code class="text-sky-300">{{owner}}</code>, <code class="text-sky-300">{{platform}}</code>, <code class="text-sky-300">{{latest_post}}</code>
+      </p>
+      <textarea
+        id="pitch-template-input"
+        rows="8"
+        class="w-full bg-obsidian border border-borderline rounded-xl p-3.5 text-xs sm:text-sm text-slate-200 focus:border-sky-400 focus:outline-none"
+      ></textarea>
+      <div class="flex justify-end gap-2">
+        <button id="reset-pitch-template" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-slate-800 text-slate-300 hover:text-white">Reset Default</button>
+        <button id="save-pitch-template" class="px-4 py-2 rounded-xl text-xs font-bold bg-sky-500 text-slate-950 hover:bg-sky-400">Save Template</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 border border-sky-400/50 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl toast-enter"></div>
+
+  <script>
+    const STORAGE_KEY_LEADS = 'pulseletter_saved_leads_v1';
+    const STORAGE_KEY_API = 'pulseletter_search_api_key';
+    const STORAGE_KEY_PROVIDER = 'pulseletter_search_provider';
+    const STORAGE_KEY_PITCH = 'pulseletter_pitch_template';
+
+    const DEFAULT_PITCH = `Subject: Quick idea for {{newsletter}}
+
+Hi {{owner}},
+
+I just read your recent {{platform}} issue "{{latest_post}}" and really liked how clearly you broke down the key takeaways.
+
+I help creators and newsletter operators turn their best back-catalog and upcoming topics into a high-retention weekly growth engine—without adding extra writing hours to your week.
+
+Would you be open to me sending over a quick 2-bullet teardown of how we could boost subscriber engagement and sponsor readiness for {{newsletter}}?
+
+Best,
+Ebube`;
+
+    let currentResults = [];
+    let savedLeads = JSON.parse(localStorage.getItem(STORAGE_KEY_LEADS) || '[]');
+    let pitchTemplate = localStorage.getItem(STORAGE_KEY_PITCH) || DEFAULT_PITCH;
+
+    // Restore saved settings
+    const apiKeyInput = document.getElementById('search-api-key');
+    const providerSelect = document.getElementById('search-provider');
+    apiKeyInput.value = localStorage.getItem(STORAGE_KEY_API) || '';
+    providerSelect.value = localStorage.getItem(STORAGE_KEY_PROVIDER) || 'tinysearch';
+
+    apiKeyInput.addEventListener('change', () => localStorage.setItem(STORAGE_KEY_API, apiKeyInput.value.trim()));
+    providerSelect.addEventListener('change', () => localStorage.setItem(STORAGE_KEY_PROVIDER, providerSelect.value));
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => t.classList.add('hidden'), 2400);
+    }
+
+    function copyText(text, label = 'Copied!') {
+      navigator.clipboard.writeText(text).then(() => showToast(label));
+    }
+
+    function detectPlatform(url) {
+      const u = url.toLowerCase();
+      if (u.includes('substack.com')) return 'Substack';
+      if (u.includes('beehiiv.com')) return 'beehiiv';
+      if (u.includes('ck.page') || u.includes('kit.com') || u.includes('convertkit.com')) return 'Kit';
+      if (u.includes('ghost.io')) return 'Ghost';
+      return 'Custom';
+    }
+
+    function normalizePublicationRoot(rawUrl) {
+      try {
+        let clean = rawUrl.trim().replace(/[),.;]+$/, '');
+        if (!/^https?:\/\//i.test(clean)) clean = 'https://' + clean;
+        const parsed = new URL(clean);
+        // Substack profile URLs like substack.com/@handle
+        if (parsed.hostname === 'substack.com' && parsed.pathname.startsWith('/@')) {
+          const handle = parsed.pathname.split('/')[1].replace('@', '');
+          return `https://${handle}.substack.com`;
+        }
+        return `${parsed.protocol}//${parsed.hostname}`;
+      } catch {
+        return null;
+      }
+    }
+
+    function inferSubstackEmail(rootUrl) {
+      try {
+        const host = new URL(rootUrl).hostname;
+        if (host.endsWith('.substack.com')) {
+          const sub = host.replace('.substack.com', '');
+          if (sub && sub !== 'www' && sub !== 'substack') {
+            return `${sub}@substack.com`;
+          }
+        }
+      } catch {}
+      return '';
+    }
+
+    function extractEmailsFromText(text) {
+      if (!text) return [];
+      const matches = text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || [];
+      return Array.from(new Set(matches.filter((e) => !e.endsWith('.png') && !e.endsWith('.jpg') && !e.includes('example.com') && !e.includes('sentry.io'))));
+    }
+
+    async function fetchViaCorsProxy(targetUrl) {
+      const proxies = [
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
+        `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`
+      ];
+      for (const p of proxies) {
+        try {
+          const res = await fetch(p, { signal: AbortSignal.timeout(9000) });
+          if (res.ok) {
+            return await res.text();
+          }
+        } catch {}
+      }
+      return null;
+    }
+
+    function formatDateClean(dateStr) {
+      if (!dateStr) return 'Unknown';
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return dateStr;
+      return d.toISOString().split('T')[0];
+    }
+
+    function daysAgo(dateStr) {
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return 9999;
+      return Math.floor((Date.now() - d.getTime()) / (1000 * 60 * 60 * 24));
+    }
+
+    async function enrichNewsletter(rootUrl, seedTitle = '', seedSnippet = '', keywordTag = '') {
+      const platform = detectPlatform(rootUrl);
+      const hostname = new URL(rootUrl).hostname;
+      let newsletterName = seedTitle ? seedTitle.split('|')[0].split('—')[0].trim() : hostname;
+      let ownerName = '';
+      let subscriberCount = platform === 'Substack' ? 'Check Substack Profile' : 'Not Public';
+      let lastPublishDate = '';
+      let latestPostTitle = '';
+      let email = '';
+
+      // 1. Try RSS /feed enrichment (works across Substack, beehiiv, Ghost, and many custom blogs)
+      const feedCandidates = [`${rootUrl}/feed`, `${rootUrl}/rss/`];
+      for (const feedUrl of feedCandidates) {
+        const xmlText = await fetchViaCorsProxy(feedUrl);
+        if (xmlText && (xmlText.includes('<rss') || xmlText.includes('<feed'))) {
+          try {
+            const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+            const channelTitle = doc.querySelector('channel > title, feed > title')?.textContent?.trim();
+            if (channelTitle) newsletterName = channelTitle;
+
+            const managingEditor = doc.querySelector('managingEditor, webMaster, author > email')?.textContent?.trim();
+            const xmlEmails = extractEmailsFromText(xmlText);
+            if (managingEditor && managingEditor.includes('@')) {
+              email = extractEmailsFromText(managingEditor)[0] || email;
+            } else if (xmlEmails.length) {
+              email = xmlEmails[0];
+            }
+
+            const firstItem = doc.querySelector('item, entry');
+            if (firstItem) {
+              latestPostTitle = firstItem.querySelector('title')?.textContent?.trim() || '';
+              const pubDate = firstItem.querySelector('pubDate, published, updated')?.textContent?.trim();
+              if (pubDate) lastPublishDate = formatDateClean(pubDate);
+
+              const creator =
+                firstItem.getElementsByTagName('dc:creator')[0]?.textContent?.trim() ||
+                firstItem.querySelector('author > name, author')?.textContent?.trim() ||
+                '';
+              if (creator && !creator.includes('@')) ownerName = creator;
+            }
+            break;
+          } catch {}
+        }
+      }
+
+      // 2. Fetch homepage HTML if we still lack email, owner, or Substack subscriber count
+      if (!email || !ownerName || platform === 'Substack') {
+        const htmlText = await fetchViaCorsProxy(rootUrl);
+        if (htmlText) {
+          const pageEmails = extractEmailsFromText(htmlText);
+          if (!email && pageEmails.length) email = pageEmails[0];
+
+          const doc = new DOMParser().parseFromString(htmlText, 'text/html');
+          if (!newsletterName || newsletterName === hostname) {
+            const ogTitle = doc.querySelector('meta[property="og:title"]')?.content?.trim();
+            if (ogTitle) newsletterName = ogTitle.split('|')[0].trim();
+          }
+
+          if (!ownerName) {
+            const metaAuthor = doc.querySelector('meta[name="author"]')?.content?.trim();
+            if (metaAuthor) ownerName = metaAuthor;
+          }
+
+          // Extract Substack subscriber count / badge if exposed in HTML/JSON
+          if (platform === 'Substack') {
+            const subMatch = htmlText.match(/([\d,.]+[KMB]?\+?\s*subscribers)/i) ||
+              htmlText.match(/"subscriberCount"\s*:\s*(\d+)/i);
+            if (subMatch) {
+              subscriberCount = isNaN(Number(subMatch[1]))
+                ? subMatch[1]
+                : `${Number(subMatch[1]).toLocaleString()} subscribers`;
+            }
+          }
+        }
+      }
+
+      // Fallback Substack reply-to email pattern
+      if (!email && platform === 'Substack') {
+        const inferred = inferSubstackEmail(rootUrl);
+        if (inferred) email = `${inferred} (Substack reply)`;
+      }
+
+      if (!ownerName && seedSnippet) {
+        const byMatch = seedSnippet.match(/\bBy\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})/);
+        if (byMatch) ownerName = byMatch[1];
+      }
+
+      return {
+        id: rootUrl,
+        newsletterName: newsletterName || hostname,
+        platform,
+        url: rootUrl,
+        ownerName: ownerName || 'See About Page',
+        subscriberCount,
+        lastPublishDate: lastPublishDate || 'Check Archive',
+        latestPostTitle: latestPostTitle || 'Recent Issue',
+        email,
+        keywordTag: keywordTag || 'Manual Batch',
+        status: 'Ready'
+      };
+    }
+
+    // MODE A: Automated Search API Execution
+    async function querySearchApi(provider, apiKey, query, count) {
+      if (provider === 'tinysearch') {
+        const res = await fetch('https://api.tinyfish.ai/v1/search', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({ query, num_results: count })
+        });
+        if (!res.ok) throw new Error(`TinySearch error (${res.status})`);
+        const data = await res.json();
+        return (data.results || data.items || []).map((r) => ({
+          url: r.url || r.link,
+          title: r.title || '',
+          snippet: r.snippet || r.description || ''
+        }));
+      }
+
+      if (provider === 'brave') {
+        const url = `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=${count}`;
+        const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(url)}`;
+        const res = await fetch(proxyUrl, {
+          headers: {
+            'Accept': 'application/json',
+            'X-Subscription-Token': apiKey
+          }
+        });
+        if (!res.ok) throw new Error(`Brave Search error (${res.status})`);
+        const data = await res.json();
+        return ((data.web && data.web.results) || []).map((r) => ({
+          url: r.url,
+          title: r.title || '',
+          snippet: r.description || ''
+        }));
+      }
+
+      if (provider === 'serper') {
+        const res = await fetch('https://google.serper.dev/search', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-API-KEY': apiKey
+          },
+          body: JSON.stringify({ q: query, num: count })
+        });
+        if (!res.ok) throw new Error(`Serper error (${res.status})`);
+        const data = await res.json();
+        return (data.organic || []).map((r) => ({
+          url: r.link,
+          title: r.title || '',
+          snippet: r.snippet || ''
+        }));
+      }
+      return [];
+    }
+
+    document.getElementById('run-auto-search').addEventListener('click', async () => {
+      const apiKey = apiKeyInput.value.trim();
+      const provider = providerSelect.value;
+      const keyword = document.getElementById('auto-keyword').value.trim();
+      const perPlat = Number(document.getElementById('results-per-platform').value);
+      const selectedPlatforms = Array.from(document.querySelectorAll('.plat-chk:checked')).map((c) => c.value);
+
+      if (!apiKey) {
+        showToast('Paste your free Search API key first (or switch to Mode B for Zero-Key mode)');
+        return;
+      }
+      if (!keyword) {
+        showToast('Enter a niche or keyword to search');
+        return;
+      }
+      if (!selectedPlatforms.length) {
+        showToast('Select at least one newsletter platform');
+        return;
+      }
+
+      localStorage.setItem(STORAGE_KEY_API, apiKey);
+
+      const siteQueries = {
+        substack: `site:substack.com ${keyword}`,
+        beehiiv: `site:beehiiv.com ${keyword}`,
+        kit: `(site:kit.com OR site:ck.page) ${keyword}`,
+        ghost: `site:ghost.io ${keyword}`
+      };
+
+      const banner = document.getElementById('status-banner');
+      const statusText = document.getElementById('status-text');
+      const statusCounter = document.getElementById('status-counter');
+      banner.classList.remove('hidden');
+      statusText.textContent = `Querying ${selectedPlatforms.length} newsletter platforms for "${keyword}"...`;
+      statusCounter.textContent = 'Searching...';
+
+      try {
+        const rawHits = [];
+        for (const plat of selectedPlatforms) {
+          const hits = await querySearchApi(provider, apiKey, siteQueries[plat], perPlat);
+          rawHits.push(...hits);
+        }
+
+        const uniqueMap = new Map();
+        rawHits.forEach((h) => {
+          const root = normalizePublicationRoot(h.url);
+          if (root && !uniqueMap.has(root)) {
+            uniqueMap.set(root, { root, title: h.title, snippet: h.snippet });
+          }
+        });
+
+        const candidates = Array.from(uniqueMap.values());
+        if (!candidates.length) {
+          banner.classList.add('hidden');
+          showToast('No publications returned—try a broader keyword');
+          return;
+        }
+
+        currentResults = [];
+        for (let i = 0; i < candidates.length; i++) {
+          const c = candidates[i];
+          statusText.textContent = `Enriching live RSS & contact metadata: ${c.root}`;
+          statusCounter.textContent = `${i + 1} / ${candidates.length}`;
+          const enriched = await enrichNewsletter(c.root, c.title, c.snippet, keyword);
+          currentResults.push(enriched);
+          renderResults();
+        }
+
+        banner.classList.add('hidden');
+        showToast(`Found & enriched ${currentResults.length} unique newsletters`);
+      } catch (err) {
+        banner.classList.add('hidden');
+        showToast(err.message || 'Search failed — check API key or try Mode B');
+      }
+    });
+
+    // MODE B: Zero-Key X-Ray Launchers
+    function buildXrayUrl(platform, kw) {
+      const cleanKw = kw.trim() || 'AI automation';
+      const queries = {
+        substack: `site:substack.com "${cleanKw}"`,
+        beehiiv: `site:beehiiv.com "${cleanKw}"`,
+        kit: `(site:kit.com OR site:ck.page) "${cleanKw}"`,
+        ghost: `site:ghost.io "${cleanKw}"`
+      };
+      return `https://www.google.com/search?q=${encodeURIComponent(queries[platform])}`;
+    }
+
+    document.querySelectorAll('.xray-launch-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const plat = btn.getAttribute('data-xray');
+        const kw = document.getElementById('zerokey-keyword').value;
+        window.open(buildXrayUrl(plat, kw), '_blank', 'noopener');
+      });
+    });
+
+    document.getElementById('launch-all-xrays').addEventListener('click', () => {
+      const kw = document.getElementById('zerokey-keyword').value;
+      ['substack', 'beehiiv', 'kit', 'ghost'].forEach((plat) => {
+        window.open(buildXrayUrl(plat, kw), '_blank', 'noopener');
+      });
+    });
+
+    document.getElementById('load-sample-urls').addEventListener('click', () => {
+      document.getElementById('bulk-url-input').value = [
+        'https://www.bensbites.com',
+        'https://tldr.tech',
+        'https://astralcodexten.substack.com',
+        'https://www.morningbrew.com'
+      ].join('\n');
+    });
+
+    document.getElementById('run-bulk-enrich').addEventListener('click', async () => {
+      const rawText = document.getElementById('bulk-url-input').value;
+      const kwTag = document.getElementById('zerokey-keyword').value.trim() || 'Zero-Key Enrich';
+      const urlMatches = rawText.match(/(?:https?:\/\/)?(?:[a-zA-Z0-9-]+\.)+(?:substack\.com|beehiiv\.com|ck\.page|kit\.com|ghost\.io|[a-zA-Z]{2,})(?:\/[^\s"'<>]*)?/gi) || [];
+
+      const uniqueRoots = Array.from(
+        new Set(urlMatches.map(normalizePublicationRoot).filter(Boolean))
+      );
+
+      if (!uniqueRoots.length) {
+        showToast('Paste at least one valid newsletter URL or domain first');
+        return;
+      }
+
+      const banner = document.getElementById('status-banner');
+      const statusText = document.getElementById('status-text');
+      const statusCounter = document.getElementById('status-counter');
+      banner.classList.remove('hidden');
+
+      currentResults = [];
+      for (let i = 0; i < uniqueRoots.length; i++) {
+        const root = uniqueRoots[i];
+        statusText.textContent = `Fetching RSS & contact metadata for ${root}...`;
+        statusCounter.textContent = `${i + 1} / ${uniqueRoots.length}`;
+        const enriched = await enrichNewsletter(root, '', '', kwTag);
+        currentResults.push(enriched);
+        renderResults();
+      }
+
+      banner.classList.add('hidden');
+      showToast(`Enriched ${currentResults.length} newsletters`);
+    });
+
+    // Filtering & Rendering
+    function getFilteredResults() {
+      const platFilter = document.getElementById('filter-platform').value;
+      const emailFilter = document.getElementById('filter-email').value;
+      return currentResults.filter((item) => {
+        if (platFilter !== 'all' && item.platform !== platFilter) return false;
+        if (emailFilter === 'has-email' && !item.email) return false;
+        if (emailFilter === 'active-30d' && daysAgo(item.lastPublishDate) > 30) return false;
+        return true;
+      });
+    }
+
+    function platformBadge(plat) {
+      const map = {
+        Substack: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
+        beehiiv: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        Kit: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+        Ghost: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+        Custom: 'bg-slate-700/50 text-slate-300 border-slate-600'
+      };
+      return `<span class="inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold border ${map[plat] || map.Custom}">${plat}</span>`;
+    }
+
+    function generatePitchFor(lead) {
+      return pitchTemplate
+        .replace(/\{\{newsletter\}\}/g, lead.newsletterName)
+        .replace(/\{\{owner\}\}/g, lead.ownerName === 'See About Page' ? 'there' : lead.ownerName)
+        .replace(/\{\{platform\}\}/g, lead.platform)
+        .replace(/\{\{latest_post\}\}/g, lead.latestPostTitle);
+    }
+
+    function isSaved(url) {
+      return savedLeads.some((l) => l.url === url);
+    }
+
+    function toggleSaveLead(lead) {
+      const idx = savedLeads.findIndex((l) => l.url === lead.url);
+      if (idx >= 0) {
+        savedLeads.splice(idx, 1);
+        showToast(`Removed ${lead.newsletterName}`);
+      } else {
+        savedLeads.unshift({ ...lead });
+        showToast(`Saved ${lead.newsletterName}`);
+      }
+      persistSaved();
+      renderResults();
+      renderSaved();
+    }
+
+    function persistSaved() {
+      localStorage.setItem(STORAGE_KEY_LEADS, JSON.stringify(savedLeads));
+      document.getElementById('saved-badge').textContent = savedLeads.length;
+      document.getElementById('saved-total-count').textContent = savedLeads.length;
+    }
+
+    function renderResults() {
+      const rows = getFilteredResults();
+      document.getElementById('results-count').textContent = rows.length;
+      const tbody = document.getElementById('results-tbody');
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-10 px-4 text-center text-slate-400">No newsletters match current filters.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows
+        .map((item, idx) => {
+          const saved = isSaved(item.url);
+          return `
+            <tr class="hover:bg-panel/60 transition">
+              <td class="py-3.5 px-4">
+                <div class="font-bold text-white">${item.newsletterName}</div>
+                <div class="flex items-center gap-2 mt-1">
+                  ${platformBadge(item.platform)}
+                  <a href="${item.url}" target="_blank" rel="noopener" class="text-xs text-sky-400 hover:underline truncate max-w-[210px]">${item.url.replace(/^https?:\/\//, '')}</a>
+                </div>
+              </td>
+              <td class="py-3.5 px-4 text-slate-300">${item.ownerName}</td>
+              <td class="py-3.5 px-4 text-slate-300">${item.subscriberCount}</td>
+              <td class="py-3.5 px-4">
+                <div class="text-slate-200 font-medium">${item.lastPublishDate}</div>
+                <div class="text-[11px] text-slate-400 truncate max-w-[180px]" title="${item.latestPostTitle}">${item.latestPostTitle}</div>
+              </td>
+              <td class="py-3.5 px-4 font-mono text-xs ${item.email ? 'text-emerald-300' : 'text-slate-500'}">
+                ${item.email || 'Not exposed in feed'}
+              </td>
+              <td class="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5">
+                <button data-copy-pitch="${idx}" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-borderline">
+                  Copy Pitch
+                </button>
+                <button data-save-idx="${idx}" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${saved ? 'bg-emerald-500 text-slate-950' : 'bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/40'}">
+                  ${saved ? '✓ Saved' : '+ Save'}
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      tbody.querySelectorAll('[data-save-idx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const item = rows[Number(btn.getAttribute('data-save-idx'))];
+          toggleSaveLead(item);
+        });
+      });
+
+      tbody.querySelectorAll('[data-copy-pitch]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const item = rows[Number(btn.getAttribute('data-copy-pitch'))];
+          copyText(generatePitchFor(item), `Copied pitch for ${item.newsletterName}`);
+        });
+      });
+    }
+
+    function renderSaved() {
+      const tbody = document.getElementById('saved-tbody');
+      if (!savedLeads.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-12 px-4 text-center text-slate-400">No saved leads yet. Click <strong>+ Save</strong> on any discovered newsletter to build your export list.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = savedLeads
+        .map(
+          (lead, idx) => `
+          <tr class="hover:bg-panel/60 transition">
+            <td class="py-3.5 px-4">
+              <div class="font-bold text-white">${lead.newsletterName}</div>
+              <div class="flex items-center gap-2 mt-1">
+                ${platformBadge(lead.platform)}
+                <span class="text-[11px] text-slate-400">${lead.keywordTag}</span>
+              </div>
+            </td>
+            <td class="py-3.5 px-4 text-slate-300">${lead.ownerName}</td>
+            <td class="py-3.5 px-4 text-slate-300">${lead.subscriberCount}</td>
+            <td class="py-3.5 px-4 text-slate-300">${lead.lastPublishDate}</td>
+            <td class="py-3.5 px-4">
+              <input
+                type="text"
+                value="${(lead.email || '').replace(/"/g, '&quot;')}"
+                placeholder="Paste contact email..."
+                data-edit-email="${idx}"
+                class="bg-obsidian border border-borderline focus:border-sky-400 focus:outline-none rounded-lg px-2.5 py-1 font-mono text-xs text-emerald-300 w-52"
+              />
+            </td>
+            <td class="py-3.5 px-4">
+              <select data-edit-status="${idx}" class="bg-obsidian border border-borderline rounded-lg px-2 py-1 text-xs text-slate-200">
+                <option ${lead.status === 'Ready' ? 'selected' : ''}>Ready</option>
+                <option ${lead.status === 'Pitched' ? 'selected' : ''}>Pitched</option>
+                <option ${lead.status === 'Follow-up' ? 'selected' : ''}>Follow-up</option>
+                <option ${lead.status === 'Replied' ? 'selected' : ''}>Replied</option>
+              </select>
+            </td>
+            <td class="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5">
+              <a href="${lead.url}" target="_blank" rel="noopener" class="inline-block px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-sky-300">Open ↗</a>
+              <button data-saved-pitch="${idx}" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200">Pitch</button>
+              <button data-remove-saved="${idx}" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-rose-500/15 hover:bg-rose-500/25 text-rose-300">✕</button>
+            </td>
+          </tr>
+        `
+        )
+        .join('');
+
+      tbody.querySelectorAll('[data-edit-email]').forEach((inp) => {
+        inp.addEventListener('change', () => {
+          const i = Number(inp.getAttribute('data-edit-email'));
+          savedLeads[i].email = inp.value.trim();
+          persistSaved();
+          showToast('Updated email');
+        });
+      });
+
+      tbody.querySelectorAll('[data-edit-status]').forEach((sel) => {
+        sel.addEventListener('change', () => {
+          const i = Number(sel.getAttribute('data-edit-status'));
+          savedLeads[i].status = sel.value;
+          persistSaved();
+        });
+      });
+
+      tbody.querySelectorAll('[data-saved-pitch]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const lead = savedLeads[Number(btn.getAttribute('data-saved-pitch'))];
+          copyText(generatePitchFor(lead), `Copied pitch for ${lead.newsletterName}`);
+        });
+      });
+
+      tbody.querySelectorAll('[data-remove-saved]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          savedLeads.splice(Number(btn.getAttribute('data-remove-saved')), 1);
+          persistSaved();
+          renderSaved();
+          renderResults();
+        });
+      });
+    }
+
+    // CSV Export
+    function downloadCsv(rows, filename) {
+      if (!rows.length) {
+        showToast('No leads available to export');
+        return;
+      }
+      const headers = [
+        'Newsletter Name',
+        'Platform',
+        'URL',
+        'Owner Name',
+        'Subscribers',
+        'Last Publish Date',
+        'Latest Post Title',
+        'Contact Email',
+        'Keyword Tag',
+        'Status'
+      ];
+      const csvLines = [
+        headers.join(','),
+        ...rows.map((r) =>
+          [
+            r.newsletterName,
+            r.platform,
+            r.url,
+            r.ownerName,
+            r.subscriberCount,
+            r.lastPublishDate,
+            r.latestPostTitle,
+            r.email,
+            r.keywordTag,
+            r.status || 'Ready'
+          ]
+            .map((v) => `"${String(v || '').replace(/"/g, '""')}"`)
+            .join(',')
+        )
+      ];
+      const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = filename;
+      link.click();
+    }
+
+    document.getElementById('save-all-filtered').addEventListener('click', () => {
+      const rows = getFilteredResults();
+      let added = 0;
+      rows.forEach((r) => {
+        if (!isSaved(r.url)) {
+          savedLeads.unshift({ ...r });
+          added++;
+        }
+      });
+      persistSaved();
+      renderResults();
+      renderSaved();
+      showToast(`Added ${added} new leads to Saved Vault`);
+    });
+
+    document.getElementById('export-current-csv').addEventListener('click', () => {
+      downloadCsv(getFilteredResults(), `pulseletter-results-${new Date().toISOString().slice(0, 10)}.csv`);
+    });
+
+    document.getElementById('export-saved-all').addEventListener('click', () => {
+      downloadCsv(savedLeads, `pulseletter-saved-all-${new Date().toISOString().slice(0, 10)}.csv`);
+    });
+
+    document.getElementById('export-saved-emails').addEventListener('click', () => {
+      const withEmails = savedLeads.filter((l) => l.email && l.email.includes('@'));
+      downloadCsv(withEmails, `pulseletter-email-ready-${new Date().toISOString().slice(0, 10)}.csv`);
+    });
+
+    document.getElementById('clear-saved-leads').addEventListener('click', () => {
+      savedLeads = [];
+      persistSaved();
+      renderSaved();
+      renderResults();
+      showToast('Cleared saved leads');
+    });
+
+    // Mode & Tab Switching
+    const modeAutoBtn = document.getElementById('mode-auto-btn');
+    const modeZeroBtn = document.getElementById('mode-zerokey-btn');
+    const panelAuto = document.getElementById('panel-mode-auto');
+    const panelZero = document.getElementById('panel-mode-zerokey');
+
+    modeAutoBtn.addEventListener('click', () => {
+      modeAutoBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 transition';
+      modeZeroBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition';
+      panelAuto.classList.remove('hidden');
+      panelZero.classList.add('hidden');
+    });
+
+    modeZeroBtn.addEventListener('click', () => {
+      modeZeroBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 transition';
+      modeAutoBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition';
+      panelZero.classList.remove('hidden');
+      panelAuto.classList.add('hidden');
+    });
+
+    const tabDiscoverBtn = document.getElementById('tab-discover-btn');
+    const tabSavedBtn = document.getElementById('tab-saved-btn');
+    const viewDiscover = document.getElementById('view-discover');
+    const viewSaved = document.getElementById('view-saved');
+
+    tabDiscoverBtn.addEventListener('click', () => {
+      tabDiscoverBtn.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-sky-500 text-slate-950 transition';
+      tabSavedBtn.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-panel hover:bg-slate-800 text-slate-200 border border-borderline transition';
+      viewDiscover.classList.remove('hidden');
+      viewSaved.classList.add('hidden');
+    });
+
+    tabSavedBtn.addEventListener('click', () => {
+      tabSavedBtn.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-sky-500 text-slate-950 transition';
+      tabDiscoverBtn.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-panel hover:bg-slate-800 text-slate-200 border border-borderline transition';
+      viewSaved.classList.remove('hidden');
+      viewDiscover.classList.add('hidden');
+      renderSaved();
+    });
+
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById('auto-keyword').value = btn.getAttribute('data-preset');
+      });
+    });
+
+    document.getElementById('filter-platform').addEventListener('change', renderResults);
+    document.getElementById('filter-email').addEventListener('change', renderResults);
+
+    // Pitch Modal
+    const pitchModal = document.getElementById('pitch-modal');
+    const pitchInput = document.getElementById('pitch-template-input');
+    document.getElementById('toggle-pitch-modal').addEventListener('click', () => {
+      pitchInput.value = pitchTemplate;
+      pitchModal.classList.remove('hidden');
+    });
+    document.getElementById('close-pitch-modal').addEventListener('click', () => pitchModal.classList.add('hidden'));
+    document.getElementById('reset-pitch-template').addEventListener('click', () => {
+      pitchInput.value = DEFAULT_PITCH;
+    });
+    document.getElementById('save-pitch-template').addEventListener('click', () => {
+      pitchTemplate = pitchInput.value;
+      localStorage.setItem(STORAGE_KEY_PITCH, pitchTemplate);
+      pitchModal.classList.add('hidden');
+      showToast('Saved custom pitch template');
+    });
+
+    // Init
+    persistSaved();
+    renderSaved();
+  </script>
+</body>
+</html>
